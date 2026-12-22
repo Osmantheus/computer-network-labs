@@ -1,0 +1,175 @@
+====================================================================
+实验 3：组网与路由器配置 —— Cisco Packet Tracer 一键 CLI 配置脚本
+====================================================================
+
+【一、设备清单与连线规则】
+1. 设备：3 台 1841 路由器（Router1、Router2、Router3），3 台 2950-24 交换机，3 台 PC（PC1、PC0、PC2）
+2. 路由器加装模块：双击路由器 -> Physical -> 关闭电源开关 -> 将左侧 HWIC-2T 拖入右侧空插槽 -> 打开电源开关（三台均操作）
+3. 连线方式：
+   - 路由器 <-> 交换机：直通线（Copper Straight-Through），接路由器的 FastEthernet0/0
+   - 交换机 <-> PC：直通线（Copper Straight-Through）
+   - 路由器 <-> 路由器：串口线（Serial DCE / 自动线），具体接口对应如下：
+       Router1 Serial0/1/0 <---> Router2 Serial0/1/0  （网段 10.10.2.0/24）
+       Router1 Serial0/1/1 <---> Router3 Serial0/1/0  （网段 10.10.3.0/24）
+       Router2 Serial0/1/1 <---> Router3 Serial0/1/1  （网段 10.10.4.0/24）
+
+【二、子网与 IP 地址规划表】
++------------+-----------------+------------------+-------------------+---------------+
+| 设备/接口  | 所属子网        | IP 地址          | 子网掩码          | 默认网关/对端 |
++------------+-----------------+------------------+-------------------+---------------+
+| Router1 f0/0   | 10.10.1.0/24 | 10.10.1.1     | 255.255.255.0     | PC1 网关      |
+| Router1 s0/1/0 | 10.10.2.0/24 | 10.10.2.1     | 255.255.255.0     | 对端 10.10.2.2|
+| Router1 s0/1/1 | 10.10.3.0/24 | 10.10.3.1     | 255.255.255.0     | 对端 10.10.3.2|
+| Router2 f0/0   | 10.10.5.0/24 | 10.10.5.1     | 255.255.255.0     | PC0 网关      |
+| Router2 s0/1/0 | 10.10.2.0/24 | 10.10.2.2     | 255.255.255.0     | 对端 10.10.2.1|
+| Router2 s0/1/1 | 10.10.4.0/24 | 10.10.4.1     | 255.255.255.0     | 对端 10.10.4.2|
+| Router3 f0/0   | 10.10.6.0/24 | 10.10.6.1     | 255.255.255.0     | PC2 网关      |
+| Router3 s0/1/0 | 10.10.3.0/24 | 10.10.3.2     | 255.255.255.0     | 对端 10.10.3.1|
+| Router3 s0/1/1 | 10.10.4.0/24 | 10.10.4.2     | 255.255.255.0     | 对端 10.10.4.1|
+| PC1            | 10.10.1.0/24 | 10.10.1.2     | 255.255.255.0     | 10.10.1.1     |
+| PC0            | 10.10.5.0/24 | 10.10.5.2     | 255.255.255.0     | 10.10.5.1     |
+| PC2            | 10.10.6.0/24 | 10.10.6.2     | 255.255.255.0     | 10.10.6.1     |
++------------+-----------------+------------------+-------------------+---------------+
+
+====================================================================
+【三、Router1 完整 CLI 配置（进入 CLI 选 no 后直接整段粘贴）】
+====================================================================
+enable
+configure terminal
+hostname Router1
+enable secret labpass123
+
+interface FastEthernet0/0
+ ip address 10.10.1.1 255.255.255.0
+ no shutdown
+exit
+
+interface Serial0/1/0
+ ip address 10.10.2.1 255.255.255.0
+ encapsulation hdlc
+ bandwidth 64
+ clock rate 64000
+ no shutdown
+exit
+
+interface Serial0/1/1
+ ip address 10.10.3.1 255.255.255.0
+ encapsulation hdlc
+ bandwidth 64
+ clock rate 64000
+ no shutdown
+exit
+
+! 动态路由 RIP v2
+router rip
+ version 2
+ no auto-summary
+ network 10.10.1.0
+ network 10.10.2.0
+ network 10.10.3.0
+exit
+
+! 手工静态路由示例（直达 PC0 和 PC2 所在网段）
+ip route 10.10.5.0 255.255.255.0 10.10.2.2
+ip route 10.10.6.0 255.255.255.0 10.10.3.2
+end
+write memory
+
+====================================================================
+【四、Router2 完整 CLI 配置（进入 CLI 选 no 后直接整段粘贴）】
+====================================================================
+enable
+configure terminal
+hostname Router2
+enable secret labpass123
+
+interface FastEthernet0/0
+ ip address 10.10.5.1 255.255.255.0
+ no shutdown
+exit
+
+interface Serial0/1/0
+ ip address 10.10.2.2 255.255.255.0
+ encapsulation hdlc
+ bandwidth 64
+ clock rate 64000
+ no shutdown
+exit
+
+interface Serial0/1/1
+ ip address 10.10.4.1 255.255.255.0
+ encapsulation hdlc
+ bandwidth 64
+ clock rate 64000
+ no shutdown
+exit
+
+! 动态路由 RIP v2
+router rip
+ version 2
+ no auto-summary
+ network 10.10.2.0
+ network 10.10.4.0
+ network 10.10.5.0
+exit
+
+! 手工静态路由示例
+ip route 10.10.1.0 255.255.255.0 10.10.2.1
+ip route 10.10.6.0 255.255.255.0 10.10.4.2
+end
+write memory
+
+====================================================================
+【五、Router3 完整 CLI 配置（进入 CLI 选 no 后直接整段粘贴）】
+====================================================================
+enable
+configure terminal
+hostname Router3
+enable secret labpass123
+
+interface FastEthernet0/0
+ ip address 10.10.6.1 255.255.255.0
+ no shutdown
+exit
+
+interface Serial0/1/0
+ ip address 10.10.3.2 255.255.255.0
+ encapsulation hdlc
+ bandwidth 64
+ clock rate 64000
+ no shutdown
+exit
+
+interface Serial0/1/1
+ ip address 10.10.4.2 255.255.255.0
+ encapsulation hdlc
+ bandwidth 64
+ clock rate 64000
+ no shutdown
+exit
+
+! 动态路由 RIP v2
+router rip
+ version 2
+ no auto-summary
+ network 10.10.3.0
+ network 10.10.4.0
+ network 10.10.6.0
+exit
+
+! 手工静态路由示例
+ip route 10.10.1.0 255.255.255.0 10.10.3.1
+ip route 10.10.5.0 255.255.255.0 10.10.4.1
+end
+write memory
+
+====================================================================
+【六、验证命令】
+====================================================================
+1. 在任意路由器特权模式下查看路由表：
+   show ip route
+   show ip interface brief
+2. 在 PC1 (10.10.1.2) 的 Command Prompt 中测试连通性：
+   ping 10.10.5.2
+   ping 10.10.6.2
+   （注：若某接口为 DTE 端，输入 clock rate 64000 时路由器提示 "This command applies only to DCE interfaces" 属正常现象，不影响其余配置。）
